@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Korean-German V13 (Stable)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+
+        :root {
+            --bg-gradient: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);
+            --text-color: #4A4A4A;
+            --accent-color: #845ec2;
+            --font-main: "Jua", sans-serif;
+            --card-radius: 30px;
+        }
+
+        body {
+            margin: 0; padding: 0; height: 100vh;
+            background: var(--bg-gradient);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            display: flex; justify-content: center; align-items: center;
+            user-select: none;
+        }
+
+        #app { width: 100%; max-width: 500px; padding: 20px; text-align: center; position: relative; }
+
+        .screen { display: none; }
+        .screen.active { display: block; animation: fadeUp 0.5s ease; }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h1 { font-size: 2.5rem; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,0.1); margin: 0; }
+        h2 { color: #fff; font-size: 1.2rem; margin-bottom: 20px; opacity: 0.9; }
+
+        /* Menu */
+        .menu-container { height: 65vh; overflow-y: auto; padding: 10px; }
+        .menu-btn {
+            width: 100%; padding: 20px; margin: 10px 0;
+            background: white; border: 4px solid white; border-radius: 25px;
+            color: var(--text-color); font-family: var(--font-main); font-size: 1.3rem;
+            cursor: pointer; display: flex; align-items: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: 0.2s;
+        }
+        .menu-btn:hover { transform: translateY(-3px); border-color: var(--accent-color); }
+        .icon-circle {
+            background: var(--accent-color); width: 40px; height: 40px; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            margin-right: 15px; color: white; font-size: 1rem; font-weight: bold;
+        }
+
+        /* Flashcard */
+        .scene {
+            width: 100%; height: 480px;
+            perspective: 1000px; cursor: pointer;
+        }
+        .card {
+            width: 100%; height: 100%; position: relative;
+            transition: transform 0.6s; transform-style: preserve-3d;
+            border-radius: var(--card-radius);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+        }
+        .card.is-flipped { transform: rotateY(180deg); }
+        
+        .card-face {
+            position: absolute; width: 100%; height: 100%;
+            -webkit-backface-visibility: hidden; backface-visibility: hidden;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            border-radius: var(--card-radius);
+            background: white; border: 5px solid white;
+            padding: 20px; box-sizing: border-box;
+        }
+        .card-face.card-back { background: #f9f9f9; transform: rotateY(180deg); border-color: #eee; }
+
+        /* Badges */
+        .mode-badge {
+            position: absolute; top: 5px; 
+            padding: 5px 15px; border-radius: 15px;
+            color: white; font-size: 0.9rem; font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .bg-read { background: #4facfe; }
+        .bg-listen { background: #f093fb; }
+        .bg-speak { background: #fa709a; }
+
+        /* Text Styles */
+        .big-text { font-size: 1.8rem; margin: 15px 0; color: #333; line-height: 1.3; transition: 0.3s; word-break: keep-all; }
+        .big-text.korean { color: var(--accent-color); }
+        .big-text.german { color: #4A4A4A; }
+        .big-text.blurred { filter: blur(12px); opacity: 0.6; }
+        
+        .sub-text { font-size: 1rem; color: #888; margin-top: 5px; }
+
+        /* Audio Btn */
+        .play-btn {
+            width: 60px; height: 60px; border-radius: 50%; border: none;
+            background: #f0f0f0; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+            margin-top: 10px; transition: 0.2s;
+        }
+        .play-btn:active { transform: scale(0.9); }
+        .play-btn svg { width: 28px; height: 28px; fill: #555; }
+        .play-btn.highlight { background: var(--accent-color); }
+        .play-btn.highlight svg { fill: white; }
+
+        /* Mic Button */
+        .mic-container { display: none; flex-direction: column; align-items: center; margin-top: 20px; }
+        .mic-btn {
+            width: 80px; height: 80px; border-radius: 50%; border: none;
+            background: #fa709a; color: white; font-size: 2rem;
+            cursor: pointer; box-shadow: 0 10px 20px rgba(250, 112, 154, 0.4);
+            transition: all 0.3s; display: flex; justify-content: center; align-items: center;
+        }
+        .mic-btn.listening { background: #ff4b1f; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 75, 31, 0.7); } 70% { box-shadow: 0 0 0 20px rgba(255, 75, 31, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 75, 31, 0); } }
+
+        .speech-feedback { margin-top: 15px; font-size: 1rem; color: #555; font-style: italic; min-height: 1.5em; }
+        .match-success { color: #28a745; font-weight: bold; }
+        .match-fail { color: #dc3545; }
+
+        .controls { display: flex; gap: 10px; width: 100%; margin-top: 25px; }
+        .ctrl-btn { flex: 1; padding: 15px; border-radius: 20px; border: none; font-family: var(--font-main); font-size: 1.2rem; cursor: pointer; }
+        .btn-no { background: #fad0c4; color: #822727; }
+        .btn-yes { background: #a8edea; color: #2c7a7b; }
+
+        .stats-bar { display: flex; justify-content: space-between; color: white; font-size: 1.2rem; margin-bottom: 10px; text-shadow: 1px 1px 1px rgba(0,0,0,0.1); }
+        
+        #error-box { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: #8b0000; color: white; padding: 15px; text-align: left; z-index: 9999; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div id="error-box"></div>
+
+<div id="app">
+    <div id="menu-screen" class="screen active">
+        <h1>Korean Master</h1>
+        <h2>Voice Edition 🎤</h2>
+        
+        <div class="menu-container">
+            <button class="menu-btn" onclick="startGame(1)"><div class="icon-circle">45</div> Tage, Wochen, Monate, Jahre, Pro </button>
+            <button class="menu-btn" onclick="startGame(2)"><div class="icon-circle">46</div> Vokabeln 13 </button>
+            <button class="menu-btn" onclick="startGame(3)"><div class="icon-circle">47</div> 들, 만, 에서 </button>
+            <button class="menu-btn" onclick="startGame(4)"><div class="icon-circle">48</div> 부터, 까지, 으로 </button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div class="stats-bar">
+            <span>Score: <span id="score-val">0</span></span>
+            <span>Card: <span id="rem-val">0</span></span>
+        </div>
+
+        <div class="scene" id="card-scene">
+            <div class="card" id="flashcard">
+                
+                <div class="card-face card-front">
+                    <div id="badge-display" class="mode-badge bg-read">Mode</div>
+                    
+                    <div class="big-text" id="front-text">...</div>
+                    <div class="sub-text" id="front-sub"></div>
+                    
+                    <button class="play-btn" id="front-audio-btn" onclick="event.stopPropagation(); playAudio()">
+                        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+                    </button>
+
+                    <div id="mic-area" class="mic-container">
+                        <button class="mic-btn" id="mic-btn" onclick="event.stopPropagation(); activateMic()">🎙️</button>
+                        <div class="speech-feedback" id="speech-feedback">Tap mic & speak Korean</div>
+                    </div>
+                    
+                    <div style="margin-top:auto; font-size:0.8rem; color:#aaa; margin-bottom: 5px;">(Tap card to Flip)</div>
+                </div>
+
+                <div class="card-face card-back">
+                    <div style="font-size:0.8rem; text-transform:uppercase; color:#aaa;">Answer</div>
+                    <div class="big-text korean" id="back-korean">...</div>
+                    <div class="big-text german" id="back-german" style="font-size:1.4rem;">...</div>
+                    <button class="play-btn highlight" id="back-audio-btn" onclick="event.stopPropagation(); playAudio()">
+                        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="ctrl-btn btn-no" onclick="handleResult(false)">Again</button>
+            <button class="ctrl-btn btn-yes" onclick="handleResult(true)">Good</button>
+        </div>
+        
+        <button onclick="location.reload()" style="background:none; border:none; color:#666; margin-top:15px; cursor:pointer;">Exit / Restart</button>
+    </div>
+
+    <div id="finish-screen" class="screen">
+        <h1>Fertig! 🎉</h1>
+        <p style="color:white; font-size:1.5rem;">Great Job!</p>
+        <button class="menu-btn" onclick="location.reload()" style="justify-content:center;">Menu</button>
+    </div>
+</div>
+
+<script>
+    // --- 1. ERROR REPORTING ---
+    window.onerror = function(msg, url, line) {
+        const box = document.getElementById('error-box');
+        box.style.display = 'block';
+        box.innerText = "⚠️ Error: " + msg + " (Line " + line + ")";
+        return false;
+    };
+
+    // --- 2. DATASETS ---
+    const dataL1=
+[
+     
+ 
+  {ko:"4일 동안 매일 청소했어요.",de:"Ich habe 4 Tage lang jeden Tag geputzt."},
+  {ko:"사 일 동안 매일 청소했어요.",de:"Ich habe vier Tage lang jeden Tag geputzt."},
+  {ko:"우리는 5일 동안 너무 바빴어요.",de:"Wir waren 5 Tage lang zu beschaeftigt."},
+  {ko:"12월 25일을 많이 기다려요.",de:"Ich warte sehr auf den 25. Dezember."},
+  {ko:"매년 1월 1일에 우리는 케이크를 먹어요.",de:"Jedes Jahr am 1. Januar essen wir Kuchen."},
+  {ko:"여자친구를 그 날에 공항에서 만날 거예요.",de:"Ich werde meine Freundin an dem Tag am Flughafen treffen."},
+  {ko:"우리는 첫 번째 날에 자전거를 배웠어요.",de:"Wir haben am ersten Tag Fahrradfahren gelernt."},
+  {ko:"우리는 첫째 날에 자전거를 배웠어요.",de:"Wir haben am ersten Tag Fahrradfahren gelernt."},
+  {ko:"우리는 첫날에 자전거를 배웠어요.",de:"Wir haben am ersten Tag Fahrradfahren gelernt."},
+  {ko:"우리는 지난 주에 중국을 여행했어요.",de:"Wir haben letzte Woche China bereist."},
+  {ko:"이번 주에 컴퓨터를 수리할 거예요.",de:"Ich werde diese Woche den Computer reparieren."},
+  {ko:"지난 2주 동안 많이 아팠어요.",de:"Ich war die letzten 2 Wochen sehr krank."},
+  {ko:"지난 이 주 동안 매우 아팠어요.",de:"Ich war die letzten zwei Wochen sehr krank."},
+  {ko:"지난 2주일 동안 매우 아팠어요.",de:"Ich war die letzten 2 Wochen sehr krank."},
+  {ko:"한국은 3주 동안 안 더웠어요.",de:"Korea war 3 Wochen lang nicht warm."},
+  {ko:"지난 삼 주 동안 안 더웠어요.",de:"Es war die letzten drei Wochen lang nicht warm."},
+  {ko:"지난 3주일 동안 안 더웠어요.",de:"Es war die letzten 3 Wochen lang nicht warm."},
+  {ko:"선물이 세 달 동안 도착하지 않았어요.",de:"Das Geschenk ist drei Monate lang nicht angekommen."},
+  {ko:"선물이 3개월 동안 도착하지 않았어요.",de:"Das Geschenk ist 3 Monate lang nicht angekommen."},
+  {ko:"선물이 삼 개월 동안 도착하지 않았어요.",de:"Das Geschenk ist drei Monate lang nicht angekommen."},
+  {ko:"지난 여섯 달 동안 한국에서 행복했어요.",de:"Ich war die letzten sechs Monate lang in Korea gluecklich."},
+  {ko:"지난 6개월 동안 매일 사과를 먹었어요.",de:"Ich habe die letzten 6 Monate lang jeden Tag einen Apfel gegessen."},
+  {ko:"지난 육 개월 동안 한국에서 행복했어요.",de:"Ich war die letzten sechs Monate lang in Korea gluecklich."},
+  {ko:"그 남자는 그 여자를 10년 동안 아주 많이 좋아했어요.",de:"Der Mann mochte die Frau 10 Jahre lang sehr."},
+  {ko:"그 남자는 그 여자를 십 년 동안 좋아했어요.",de:"Der Mann mochte die Frau zehn Jahre lang."},
+  {ko:"5년 동안 캐나다를 방문하지 않았어요.",de:"Ich habe Kanada 5 Jahre lang nicht besucht."},
+  {ko:"오 년 동안 캐나다를 방문하지 않았어요.",de:"Ich habe Kanada fuenf Jahre lang nicht besucht."},
+  {ko:"우리는 2년 동안 예쁜 집을 지었어요.",de:"Wir haben 2 Jahre lang ein huebsches Haus gebaut."},
+  {ko:"우리는 이 년 동안 예쁜 집을 지었어요.",de:"Wir haben zwei Jahre lang ein huebsches Haus gebaut."},
+  {ko:"내년에 한국을 떠날 거예요.",de:"Ich werde naechstes Jahr Korea verlassen."},
+  {ko:"내년에 무거운 차를 살 거예요.",de:"Ich werde naechstes Jahr ein schweres Auto kaufen."},
+  {ko:"작년에 많이 놀았어요.",de:"Ich habe letztes Jahr viel gespielt."},
+  {ko:"작년에 동서남북 여행했어요.",de:"Ich bin letztes Jahr in alle Himmelsrichtungen gereist."},
+  {ko:"이번 주에 일할 거예요.",de:"Ich werde diese Woche arbeiten."},
+  {ko:"저의 친동생이 올해 12월에 미국에 갈 거예요.",de:"Mein leibliches juengeres Geschwisterchen wird dieses Jahr im Dezember in die USA gehen."},
+  {ko:"이번 시간에 안경을 쓸 거예요.",de:"Ich werde in dieser Stunde eine Brille tragen."},
+  {ko:"이번에 혼자 여행할 거예요.",de:"Ich werde dieses Mal alleine reisen."},
+  {ko:"다음 번에 우리 누나에게 꽃을 줄 거예요.",de:"Ich werde beim naechsten Mal meiner aelteren Schwester Blumen geben."},
+  {ko:"지난 번에 화장실에서 부장님을 만났어요.",de:"Ich habe beim letzten Mal auf der Toilette den Abteilungsleiter getroffen."},
+  {ko:"열차가 하루에 두 번 와요.",de:"Der Zug kommt zweimal am Tag."},
+  {ko:"하루에 세 번 공원에 가요.",de:"Ich gehe dreimal am Tag in den Park."},
+  {ko:"남자는 일주일에 두 번 한국어 수업을 들어요.",de:"Der Mann hoert zweimal in der Woche den Koreanischunterricht."},
+  {ko:"일주일에 두 번 화장실을 청소해요.",de:"Ich putze zweimal in der Woche die Toilette."},
+  {ko:"우리 동생은 한 달에 네 번 도서관에 가요.",de:"Mein juengeres Geschwisterchen geht viermal im Monat in die Bibliothek."},
+  {ko:"한 달에 두 번 운동해요.",de:"Ich mache zweimal im Monat Sport."},
+  {ko:"1년에 두 번 캐나다를 방문해요.",de:"Ich besuche Kanada zweimal im Jahr."},
+  {ko:"1년에 한두 번 핸드폰을 잃어버려요.",de:"Ich verliere ein- oder zweimal im Jahr mein Handy."}
+
+
+    
+];
+
+
+    const dataL2=[
+
+
+  
+  {ko:"배우",de:"Schauspieler"},
+  {ko:"목",de:"Hals"},
+  {ko:"소리",de:"Geraeusch"},
+  {ko:"목소리",de:"Stimme"},
+  {ko:"의미",de:"Bedeutung"},
+  {ko:"상황",de:"Situation"},
+  {ko:"바꾸다",de:"aendern"},
+  {ko:"출발하다",de:"losfahrenn"},
+  {ko:"내리다",de:"aussteigen"},
+  {ko:"모르다",de:"nicht wissen"},
+  {ko:"팔다",de:"verkaufen"},
+  {ko:"꽤",de:"ziemlich"},
+  {ko:"열심히",de:"fleissig (Adverb)"},
+  {ko:"층",de:"Etage/Stock"}
+
+
+
+
+];
+
+    const dataL3=[
+    
+
+
+  {ko:"오늘 학교에 안 갔어요.",de:"Ich bin heute nicht in die Schule gegangen."},
+  {ko:"배고파요.",de:"Ich bin hungrig."},
+  {ko:"오늘 오전에 음료수를 마셨어요.",de:"Ich habe heute Vormittag ein Getraenk getrunken."},
+  {ko:"지금 여기서 출발해요.",de:"Ich fahre jetzt von hier ab."},
+  {ko:"이번 버스 정류장에서 안 내려요.",de:"Ich steige an dieser Bushaltestelle nicht aus."},
+  {ko:"오늘 많은 닭을 팔았어요.",de:"Ich habe heute viele Huehner verkauft."},
+  {ko:"오늘 닭 한 마리를 팔았어요.",de:"Ich habe heute ein Huhn verkauft."},
+  {ko:"커피 몇 잔을 마셨어요.",de:"Ich habe ein paar Tassen Kaffee getrunken."},
+  {ko:"몇 마리의 생선을 샀어요.",de:"Ich habe ein paar Fische gekauft."},
+  {ko:"어제 몇 명의 친구를 기다렸어요.",de:"Ich habe gestern auf ein paar Freunde gewartet."},
+  {ko:"다음 달에 도서관에 몇 번 갈 거예요.",de:"Ich werde naechsten Monat ein paarmal in die Bibliothek gehen."},
+  {ko:"사람들이 버스를 기다려요.",de:"Die Leute warten auf den Bus."},
+  {ko:"학생들은 매일 급식을 먹어요.",de:"Die Schueler essen jeden Tag das Schulessen."},
+  {ko:"그들은 식당 옆 건물에서 나왔어요.",de:"Sie sind aus dem Gebaeude neben dem Restaurant gekommen."},
+  {ko:"저의 동생들은 매우 어려요.",de:"Meine juengeren Geschwister sind sehr jung."},
+  {ko:"그 아이들이 나의 귀에 속삭여요.",de:"Die Kinder fluestern in mein Ohr."},
+  {ko:"너만 돼지고기를 싫어해요.",de:"Nur du magst kein Schweinefleisch."},
+  {ko:"너는 돼지고기만 싫어해요.",de:"Du magst nur Schweinefleisch nicht."},
+  {ko:"닭 두 마리만 샀어요.",de:"Ich habe nur zwei Huehner gekauft."},
+  {ko:"어제 사과 한 개만 먹었어요.",de:"Ich habe gestern nur einen Apfel gegessen."},
+  {ko:"지난 주에 요리만 했어요.",de:"Ich habe letzte Woche nur gekocht."},
+  {ko:"내일 운전만 할 거예요.",de:"Ich werde morgen nur Auto fahren."},
+  {ko:"어렵게 성공했어요.",de:"Ich war unter Schwierigkeiten erfolgreich."},
+  {ko:"그 남자는 작게 말했어요.",de:"Der Mann hat leise gesprochen."},
+  {ko:"우리 아버지는 완벽하게 성취했어요.",de:"Unser Vater hat es perfekt erreicht."},
+  {ko:"오늘 낮에 독서만 했어요.",de:"Ich habe heute tagsueber nur gelesen."},
+  {ko:"저의 여동생은 작년 여름에 운동만 했어요.",de:"Meine juengere Schwester hat letzten Sommer nur Sport gemacht."},
+  {ko:"오전에만 수업을 들어요.",de:"Ich habe nur am Vormittag Unterricht."},
+  {ko:"집에서만 텔레비전을 봐요.",de:"Ich schaue nur zu Hause Fernsehen."},
+  {ko:"도서관에서 책을 읽을 거예요.",de:"Ich werde in der Bibliothek ein Buch lesen."},
+  {ko:"버스 정류장에서 친구를 봤어요.",de:"Ich habe an der Bushaltestelle einen Freund gesehen."},
+  {ko:"은행에서 소파에 앉았어요.",de:"Ich habe mich in der Bank auf das Sofa gesetzt."},
+  {ko:"도서관에서 탁자에 책을 놓았어요.",de:"Ich habe in der Bibliothek das Buch auf den Tisch gelegt."},
+  {ko:"그는 공장에서 집에 갈 거예요.",de:"Er wird von der Fabrik nach Hause gehen."},
+  {ko:"배우들이 내일 극장에서 갈 거예요.",de:"Die Schauspieler werden morgen vom Theater aus abreisen."},
+  {ko:"음식이 싸요.",de:"Das Essen ist billig."},
+  {ko:"음식이 여기서 싸요.",de:"Das Essen ist hier billig."},
+  {ko:"직업은 한국에서 중요해요.",de:"Ein Beruf ist in Korea wichtig."},
+  {ko:"고양이는 생선 가게에서 행복해요.",de:"Die Katze ist im Fischladen gluecklich."},
+  {ko:"쥐가 식당에 많아요.",de:"Es gibt viele Maeuse im Restaurant."},
+  {ko:"땅콩이 탁자 위에 있어요.",de:"Die Erdnuesse sind auf dem Tisch."},
+  {ko:"지금 집에서 출발해요.",de:"Ich fahre jetzt von zu Hause ab."},
+  {ko:"그 잘생긴 남자는 다음 역에서 내려요.",de:"Der gutaussehende Mann steigt an der naechsten Station aus."},
+  {ko:"그 목소리를 텔레비전에서 들었어요.",de:"Ich habe diese Stimme im Fernsehen gehoert."}
+
+];
+
+    
+    
+   
+ const dataL4=[
+ 
+
+
+  {ko:"집부터 학교까지 빠르게 걸었어요.",de:"Ich bin schnell von zu Hause bis zur Schule gelaufen."},
+  {ko:"지난 주에 서울에서 부산까지 운전했어요.",de:"Ich bin letzte Woche von Seoul nach Busan gefahren."},
+  {ko:"회사에서 식당까지 너무 멀어요.",de:"Es ist von der Firma bis zum Restaurant zu weit."},
+  {ko:"어제부터 지금까지 음식을 안 먹었어요.",de:"Ich habe von gestern bis jetzt kein Essen gegessen."},
+  {ko:"지금부터 2시까지 공부할 거예요.",de:"Ich werde von jetzt bis 2 Uhr lernen."},
+  {ko:"어제 아침부터 밤까지 일했어요.",de:"Ich habe von gestern Morgen bis in die Nacht gearbeitet."},
+  {ko:"손으로 창문을 열었어요.",de:"Ich habe das Fenster mit der Hand geoeffnet."},
+  {ko:"우리는 물로 화장실을 청소했어요.",de:"Wir haben die Toilette mit Wasser geputzt."},
+  {ko:"집까지 걸어서 갔어요.",de:"Ich bin bis nach Hause zu Fuss gegangen."},
+  {ko:"종이로 비행기를 만들었어요.",de:"Ich habe aus Papier ein Flugzeug gemacht."},
+  {ko:"점심에 소고기로 요리를 했어요.",de:"Ich habe zum Mittagessen mit Rindfleisch gekocht."},
+  {ko:"열차로 여행할 거예요.",de:"Ich werde mit dem Zug reisen."},
+  {ko:"영어로 편지를 썼어요.",de:"Ich habe einen Brief auf Englisch geschrieben."},
+  {ko:"그 남자에게 한국어로 농담했어요.",de:"Ich habe mit diesem Mann auf Koreanisch gescherzt."},
+  {ko:"어제 아침식사로 돼지고기를 먹었어요.",de:"Ich habe gestern zum Fruehstueck Schweinefleisch gegessen."},
+  {ko:"그 선생님은 학교에 첫번째로 도착했어요.",de:"Der Lehrer ist als Erster in der Schule angekommen."},
+  {ko:"그 문제는 두번째로 어려웠어요.",de:"Das Problem war am zweitschwersten."},
+  {ko:"마지막으로 도서관에서 나왔어요.",de:"Ich bin als Letzter aus der Bibliothek gekommen."},
+  {ko:"두 시간 동안 남쪽으로 운전했어요.",de:"Ich bin zwei Stunden lang nach Sueden gefahren."},
+  {ko:"공을 저 쪽으로 던졌어요.",de:"Ich habe den Ball in jene Richtung geworfen."}
+
+
+
+];
+
+
+    
+
+
+    // --- 3. SPEECH API SAFETY WRAPPER ---
+    let recognition = null;
+    let isListening = false;
+    let speechEnabled = false;
+
+    // We wrap this in a TRY block so the game doesn't crash on iPhone/Firefox
+    try {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'ko-KR';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            speechEnabled = true;
+
+            recognition.onstart = function() {
+                isListening = true;
+                document.getElementById('mic-btn').classList.add('listening');
+                document.getElementById('speech-feedback').innerText = "Listening...";
+            };
+            recognition.onend = function() {
+                isListening = false;
+                document.getElementById('mic-btn').classList.remove('listening');
+            };
+            recognition.onresult = function(event) {
+                const spokenText = event.results[0][0].transcript;
+                checkSpeech(spokenText);
+            };
+            recognition.onerror = function() {
+                document.getElementById('speech-feedback').innerText = "Missed it. Try again.";
+            };
+        }
+    } catch(e) {
+        console.log("Speech API not available");
+    }
+
+    // --- 4. GAME ENGINE ---
+    let queue = [];
+    let current = null;
+    let score = 0;
+    let mode = 'READ';
+
+    // Make function global so HTML buttons can find it
+    window.startGame = function(level) {
+        let src = [];
+        if(level===1) src = dataL1; else if(level===2) src = dataL2; else if(level===3) src = dataL3; else src = dataL4;
+        
+        queue = JSON.parse(JSON.stringify(src));
+        queue.sort(() => Math.random() - 0.5);
+        score = 0;
+        updateStats();
+        
+        // Switch Screen
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById('game-screen').classList.add('active');
+        
+        nextCard();
+    }
+
+    function nextCard() {
+        if(queue.length === 0) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById('finish-screen').classList.add('active');
+            return;
+        }
+        current = queue.shift();
+        
+        // Randomize Mode
+        const r = Math.random();
+        const badge = document.getElementById('badge-display');
+        const frontTxt = document.getElementById('front-text');
+        const frontSub = document.getElementById('front-sub');
+        const frontAudio = document.getElementById('front-audio-btn');
+        const micArea = document.getElementById('mic-area');
+        const feedback = document.getElementById('speech-feedback');
+
+        // Reset
+        document.getElementById('flashcard').classList.remove('is-flipped');
+        frontTxt.classList.remove('blurred', 'korean', 'german');
+        micArea.style.display = 'none';
+        feedback.innerText = "Tap mic & speak";
+        feedback.className = "speech-feedback";
+        
+        if (r < 0.33) {
+            // MODE: READ
+            mode = 'READ';
+            badge.innerText = "📖 Read"; badge.className = "mode-badge bg-read";
+            frontTxt.innerText = current.ko;
+            frontTxt.classList.add('korean');
+            frontSub.innerText = "";
+            frontAudio.style.display = "flex";
+        } else if (r < 0.66) {
+            // MODE: LISTEN
+            mode = 'LISTEN';
+            badge.innerText = "👂 Listen"; badge.className = "mode-badge bg-listen";
+            frontTxt.innerText = current.ko;
+            frontTxt.classList.add('korean', 'blurred');
+            frontSub.innerText = "(Hidden)";
+            frontAudio.style.display = "flex";
+            setTimeout(playAudio, 500);
+        } else {
+            // MODE: SPEAK
+            mode = 'SPEAK';
+            badge.innerText = "🗣️ Speak Korean"; badge.className = "mode-badge bg-speak";
+            frontTxt.innerText = current.de;
+            frontTxt.classList.add('german');
+            frontSub.innerText = "(Say the Korean)";
+            frontAudio.style.display = "none";
+            // Only show mic if supported
+            if(speechEnabled) micArea.style.display = 'flex';
+        }
+
+        document.getElementById('back-korean').innerText = current.ko;
+        document.getElementById('back-german').innerText = current.de;
+        updateStats();
+    }
+
+    // --- INTERACTIONS ---
+    window.activateMic = function() {
+        if(isListening || !recognition) return;
+        recognition.start();
+    }
+
+    function checkSpeech(spoken) {
+        const cleanSpoken = spoken.replace(/\s+/g, '').replace(/[.,?!]/g, '');
+        const cleanTarget = current.ko.replace(/\s+/g, '').replace(/[.,?!]/g, '');
+        const feedback = document.getElementById('speech-feedback');
+        
+        if (cleanSpoken === cleanTarget) {
+            feedback.innerText = "Correct! " + spoken;
+            feedback.className = "speech-feedback match-success";
+            setTimeout(() => {
+                document.getElementById('flashcard').classList.add('is-flipped');
+                handleResult(true);
+            }, 1000);
+        } else {
+            feedback.innerText = "Heard: " + spoken;
+            feedback.className = "speech-feedback match-fail";
+        }
+    }
+
+    // Flip logic (Global for HTML access)
+    document.getElementById('card-scene').onclick = function() {
+        const card = document.getElementById('flashcard');
+        if (!card.classList.contains('is-flipped')) {
+            card.classList.add('is-flipped');
+            if(mode === 'SPEAK') setTimeout(playAudio, 300);
+        }
+    };
+
+    function updateStats() {
+        document.getElementById('score-val').innerText = score;
+        document.getElementById('rem-val').innerText = queue.length + (current ? 1 : 0);
+    }
+
+    window.handleResult = function(success) {
+        if(success) score += 10;
+        else queue.splice(Math.min(queue.length, 3), 0, current);
+        updateStats();
+        document.getElementById('flashcard').classList.remove('is-flipped');
+        setTimeout(nextCard, 500);
+    }
+
+    window.playAudio = function() {
+        if(!current) return;
+        const txt = current.ko;
+        const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(txt)}&tl=ko&client=tw-ob`;
+        new Audio(url).play().catch(e => {
+            if (window.speechSynthesis) {
+                const u = new SpeechSynthesisUtterance(txt);
+                u.lang = 'ko-KR';
+                window.speechSynthesis.speak(u);
+            }
+        });
+    }
+
+</script>
+</body>
+</html>
